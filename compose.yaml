@@ -1,0 +1,19 @@
+services:
+  xun:
+    image: "${XUN_IMAGE:-${XRAY_IMAGE:-ghcr.io/enoch-robinson/xun:latest}}"
+    volumes:
+      - type: bind
+        source: "${XUN_CONFIG:-${XRAY_CONFIG:-./config.json}}"
+        target: /etc/xun/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "${XUN_PORT:-${XRAY_PORT:-443}}:8443/tcp"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    restart: unless-stopped

@@ -1,0 +1,66 @@
+name: XUN container
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  container-publish:
+    if: github.repository == 'enoch-robinson/xun' && !github.event.release.prerelease && !github.event.release.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify release and publish Linux images
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          image="ghcr.io/enoch-robinson/xun"
+          amd="xun-${TAG#v}-linux-x86_64"
+          arm="xun-${TAG#v}-linux-aarch64"
+          gh release download "$TAG" -p checksums.txt -p "$amd" -p "$arm"
+          diff <(sha256sum "$arm" "$amd") <(grep -F -e "  $amd" -e "  $arm" checksums.txt)
+          file "$amd" | grep -Ei 'ELF 64-bit.*x86-64'
+          file "$arm" | grep -Ei 'ELF 64-bit.*aarch64'
+          install -Dm755 "$amd" dist/amd64/xun
+          install -Dm755 "$arm" dist/arm64/xun
+          docker buildx create --driver docker-container --use
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=${TAG#v}" \
+            --tag "$image:$TAG" --metadata-file "$RUNNER_TEMP/image.json" --push .
+          digest="$(jq -er '.["containerimage.digest"]' "$RUNNER_TEMP/image.json")"
+          docker buildx imagetools inspect "$image@$digest" --raw |
+            jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64","arm64"]'
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+        id: image
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+  latest:
+    needs: container-publish
+    concurrency: xun-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Update latest for the current stable release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          DIGEST: ${{ needs.container-publish.outputs.digest }}
+        run: |
+          image="ghcr.io/enoch-robinson/xun"
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          if [[ "$latest" == "$TAG" ]]; then
+            echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            docker buildx imagetools create --tag "$image:latest" "$image@$DIGEST"
+          fi
