@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   container-publish:
-    if: github.repository == 'enoch-robinson/xun' && !github.event.release.prerelease && !github.event.release.draft
+    if: github.repository == 'enoch-robinson/xun-release' && !github.event.release.prerelease && !github.event.release.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

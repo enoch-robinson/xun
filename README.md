@@ -6,7 +6,7 @@ XUN 是一款使用 Rust 编写、兼容 Xray REALITY 的代理程序。本仓�
 
 ## 下载与校验
 
-从 [Releases](https://github.com/enoch-robinson/xun/releases) 选择版本，下载对应的二进制和同名 `.sha256` 文件。Linux 提供 `x86_64` 和 `aarch64`，macOS 提供 `aarch64`，Windows 提供 `x86_64.exe`。在下载目录执行以下命令，输入所选版本号（不含 `v`）：
+从 [Releases](https://github.com/enoch-robinson/xun-release/releases) 选择版本，下载对应的二进制和同名 `.sha256` 文件。Linux 提供 `x86_64` 和 `aarch64`，macOS 提供 `aarch64`，Windows 提供 `x86_64.exe`。在下载目录执行以下命令，输入所选版本号（不含 `v`）：
 
 ```sh
 read -r version
